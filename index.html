@@ -3,205 +3,190 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Мой сайт</title>
-
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Block Adventure</title>
 <style>
-body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background: linear-gradient(135deg, #101020, #263c75);
-    color: white;
-    text-align: center;
-}
-
-header {
-    padding: 25px;
-    background: #111;
-}
-
-h1 {
-    color: #00eaff;
-    font-size: 35px;
-}
-
-main {
-    padding: 60px 20px;
-}
-
-button {
-    padding: 15px 30px;
-    border: none;
-    border-radius: 12px;
-    background: #00eaff;
-    font-size: 18px;
-    cursor: pointer;
-}
-
-footer {
-    padding: 20px;
-    background: #111;
-}
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif;text-align:center}
+header{padding:12px;background:#18263b;font-size:22px;font-weight:bold}
+#stats{padding:8px;color:#d9e8ff}
+canvas{display:block;width:100%;max-width:900px;margin:auto;background:#8bd3ff;image-rendering:pixelated;touch-action:none}
+#inventory{display:flex;justify-content:center;gap:7px;padding:10px;flex-wrap:wrap}
+.slot{background:#26364e;border:2px solid #526782;border-radius:8px;padding:9px;min-width:65px;color:white}
+.slot.active{border-color:#ffe36e;background:#45536b}
+#controls{display:flex;justify-content:center;gap:10px;padding:10px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:14px 19px;background:#344e70;color:white;font-size:18px;font-weight:bold;touch-action:none}
+button:active{background:#6889ad}
+#hint{font-size:12px;color:#aebed2;padding:8px}
 </style>
 </head>
-
 <body>
-
-<header>
-    <h2>MY WEBSITE</h2>
-</header>
-
-<main>
-    <h1>Привет, мир!</h1>
-    <p>Это мой первый публичный сайт!</p>
-
-    <button onclick="alert('Добро пожаловать!')">
-        Нажми меня
-    </button>
-</main>
-
-<footer>
-    Создано мной © 2026
-</footer>
-
-
-<style>
-#block-game {
-  background: #182238;
-  color: white;
-  padding: 15px;
-  border-radius: 18px;
-  margin: 15px;
-  font-family: Arial;
-}
-
-#world {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 2px;
-  background: #80cfff;
-  padding: 5px;
-  border-radius: 8px;
-}
-
-.block {
-  aspect-ratio: 1;
-  border: none;
-  border-radius: 3px;
-  padding: 0;
-  font-size: 20px;
-  background: #80cfff;
-}
-
-.grass { background: #42a832; }
-.dirt { background: #95602f; }
-.stone { background: #858585; }
-.wood { background: #a66b35; }
-
-#block-game button {
-  cursor: pointer;
-  padding: 10px;
-  margin: 3px;
-  border: 2px solid #60718c;
-  border-radius: 9px;
-  color: white;
-  background: #304564;
-}
-
-#block-game button.selected {
-  border-color: #00eaff;
-  background: #176c86;
-}
-</style>
-
-<div id="block-game">
-  <h2>🌍 BLOCK WORLD</h2>
-  <p>Строй свой собственный мир!</p>
-
-  <div id="world"></div>
-
-  <h3>🎒 Инвентарь</h3>
-
-  <button class="selected" onclick="chooseBlock('grass',this)">🟩 Трава</button>
-  <button onclick="chooseBlock('dirt',this)">🟫 Земля</button>
-  <button onclick="chooseBlock('stone',this)">⬜ Камень</button>
-  <button onclick="chooseBlock('wood',this)">🪵 Дерево</button>
-  <button onclick="chooseBlock('empty',this)">⛏️ Ломать</button>
-
-  <p id="game-info">Выбран блок: трава</p>
-
-  <button onclick="resetWorld()">🔄 Новый мир</button>
+<header>⛏️ BLOCK ADVENTURE</header>
+<div id="stats">❤️ <span id="hp">100</span>　🌳 <span id="wood">0</span>　🪨 <span id="stone">0</span></div>
+<canvas id="game" width="900" height="500"></canvas>
+<div id="inventory">
+<button class="slot active" data-block="1">🟩 Земля</button>
+<button class="slot" data-block="2">🪨 Камень</button>
+<button class="slot" data-block="3">🪵 Дерево</button>
 </div>
-
+<div id="controls">
+<button id="left">◀</button>
+<button id="jump">⬆ Прыжок</button>
+<button id="right">▶</button>
+<button id="mine">⛏ Копать</button>
+<button id="place">▣ Ставить</button>
+</div>
+<div id="hint">На телефоне используй кнопки. На компьютере: A/D или стрелки, пробел, F копать, E ставить.</div>
 <script>
-const world = document.getElementById("world");
-
-let selectedBlock = "grass";
-
-let map = [];
-
-function createWorld() {
-  map = [];
-
-  for (let y = 0; y < 10; y++) {
-    map[y] = [];
-
-    for (let x = 0; x < 10; x++) {
-      if (y === 6) map[y][x] = "grass";
-      else if (y > 6) map[y][x] = "dirt";
-      else map[y][x] = "empty";
-    }
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const W=900,H=500,S=25,cols=130,rows=35;
+let world=[],surface=[],selected=1;
+let keys={},camera=0;
+let player={x:100,y:100,w:19,h:35,vx:0,vy:0,onGround:false,hp:100};
+let wood=0,stone=0;
+const colors={1:"#8b5a2b",2:"#777f8b",3:"#98602d",4:"#4cae48",5:"#287b35"};
+const names={1:"Земля",2:"Камень",3:"Дерево"};
+function generate(){
+ for(let x=0;x<cols;x++){
+  let h=13+Math.floor(Math.sin(x*.15)*2+Math.sin(x*.045)*3+Math.random()*2);
+  surface[x]=h;world[x]=[];
+  for(let y=0;y<rows;y++){
+   if(y<h)world[x][y]=0;
+   else if(y===h)world[x][y]=4;
+   else if(y<h+5)world[x][y]=1;
+   else world[x][y]=Math.random()<.12?1:2;
   }
-
-  drawWorld();
-}
-
-function drawWorld() {
-  world.innerHTML = "";
-
-  for (let y = 0; y < 10; y++) {
-    for (let x = 0; x < 10; x++) {
-      const block = document.createElement("button");
-
-      block.className = "block " + map[y][x];
-
-      const icons = {
-        grass: "🟩",
-        dirt: "🟫",
-        stone: "⬜",
-        wood: "🪵",
-        empty: ""
-      };
-
-      block.innerText = icons[map[y][x]];
-
-      block.onclick = function() {
-        map[y][x] = selectedBlock;
-        drawWorld();
-      };
-
-      world.appendChild(block);
-    }
+  if(x>5&&Math.random()<.07){
+   for(let t=1;t<4;t++)if(h-t>=0)world[x][h-t]=3;
+   for(let dx=-2;dx<=2;dx++)for(let dy=-5;dy<=-3;dy++){
+    let xx=x+dx,yy=h+dy;
+    if(xx>=0&&xx<cols&&yy>=0&&world[xx][yy]===0)world[xx][yy]=5;
+   }
   }
+ }
 }
-
-function chooseBlock(type, button) {
-  selectedBlock = type;
-
-  document.querySelectorAll("#block-game button")
-    .forEach(b => b.classList.remove("selected"));
-
-  button.classList.add("selected");
-
-  document.getElementById("game-info").innerText =
-    "Выбран блок: " + type;
+generate();
+player.y=(surface[4]-2)*S;
+function solid(x,y){
+ if(x<0||x>=cols||y>=rows)return true;
+ if(y<0)return false;
+ return world[x][y]!==0;
 }
-
-function resetWorld() {
-  createWorld();
+function move(){
+ player.vx=0;
+ if(keys.left||keys.a||keys.ArrowLeft)player.vx=-3;
+ if(keys.right||keys.d||keys.ArrowRight)player.vx=3;
+ player.x+=player.vx;
+ if(player.x<0)player.x=0;
+ if(player.x>cols*S-player.w)player.x=cols*S-player.w;
+ // horizontal collision
+ let tx=Math.floor((player.x+(player.vx>0?player.w:0))/S);
+ for(let y=Math.floor(player.y/S);y<=Math.floor((player.y+player.h-1)/S);y++){
+  if(solid(tx,y)){
+   player.x=player.vx>0?tx*S-player.w:(tx+1)*S;
+   break;
+  }
+ }
+ if((keys.jump||keys[" "])&&player.onGround){player.vy=-10;player.onGround=false}
+ player.vy=Math.min(player.vy+.48,12);
+ player.y+=player.vy;
+ player.onGround=false;
+ let left=Math.floor(player.x/S),right=Math.floor((player.x+player.w-1)/S);
+ if(player.vy>=0){
+  let y=Math.floor((player.y+player.h)/S);
+  for(let x=left;x<=right;x++)if(solid(x,y)){
+   player.y=y*S-player.h;player.vy=0;player.onGround=true;break;
+  }
+ }else{
+  let y=Math.floor(player.y/S);
+  for(let x=left;x<=right;x++)if(solid(x,y)){
+   player.y=(y+1)*S;player.vy=0;break;
+  }
+ }
+ if(player.y>rows*S){player.y=100;player.vy=0;player.hp-=10}
 }
-
-createWorld();
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ let sky=ctx.createLinearGradient(0,0,0,H);
+ sky.addColorStop(0,"#65b9f0");sky.addColorStop(1,"#d4edff");
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ camera=Math.max(0,Math.min(player.x-W/2,cols*S-W));
+ let start=Math.floor(camera/S),end=start+Math.ceil(W/S)+1;
+ for(let x=start;x<end;x++)for(let y=0;y<rows;y++){
+  let b=world[x][y];if(!b)continue;
+  let px=x*S-camera,py=y*S;
+  ctx.fillStyle=colors[b]||"#777";
+  ctx.fillRect(px,py,S,S);
+  ctx.strokeStyle="rgba(0,0,0,.13)";ctx.strokeRect(px,py,S,S);
+  if(b===4){ctx.fillStyle="#55c94e";ctx.fillRect(px,py,S,6)}
+  if(b===5){ctx.fillStyle="#398d39";ctx.fillRect(px+3,py+3,S-6,S-6)}
+ }
+ // player
+ let px=player.x-camera,py=player.y;
+ ctx.fillStyle="#f2c18b";ctx.fillRect(px+4,py,12,12);
+ ctx.fillStyle="#3b75c8";ctx.fillRect(px+2,py+12,16,17);
+ ctx.fillStyle="#263b5c";ctx.fillRect(px+2,py+28,6,7);ctx.fillRect(px+12,py+28,6,7);
+ ctx.fillStyle="#222";ctx.fillRect(px+13,py+5,3,3);
+ // mining target
+ let tx=Math.floor((player.x+player.w/2+(player.vx>=0?S:-S))/S);
+ let ty=Math.floor((player.y+player.h/2)/S);
+ ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(tx*S-camera,ty*S,S,S);
+ ctx.lineWidth=1;
+ requestAnimationFrame(draw);
+}
+function mine(){
+ let tx=Math.floor((player.x+player.w/2+(player.vx>=0?S:-S))/S);
+ let ty=Math.floor((player.y+player.h/2)/S);
+ if(tx<0||tx>=cols||ty<0||ty>=rows)return;
+ let b=world[tx][ty];
+ if(!b)return;
+ if(b===3||b===5)wood++;
+ else if(b===2)stone++;
+ world[tx][ty]=0;
+ updateStats();
+}
+function place(){
+ let tx=Math.floor((player.x+player.w/2+(player.vx>=0?S:-S))/S);
+ let ty=Math.floor((player.y+player.h/2)/S);
+ if(tx<0||tx>=cols||ty<0||ty>=rows||world[tx][ty]!==0)return;
+ if(selected===2&&stone<=0)return;
+ if(selected===3&&wood<=0)return;
+ let px=tx*S,py=ty*S;
+ if(player.x<px+S&&player.x+player.w>px&&player.y<py+S&&player.y+player.h>py)return;
+ world[tx][ty]=selected;
+ if(selected===2)stone--;
+ if(selected===3)wood--;
+ updateStats();
+}
+function updateStats(){
+ document.getElementById("wood").textContent=wood;
+ document.getElementById("stone").textContent=stone;
+ document.getElementById("hp").textContent=player.hp;
+}
+document.querySelectorAll(".slot").forEach(btn=>{
+ btn.addEventListener("click",()=>{
+  selected=Number(btn.dataset.block);
+  document.querySelectorAll(".slot").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+ });
+});
+function hold(id,key){
+ let el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false));
+}
+hold("left","left");hold("right","right");hold("jump","jump");
+document.getElementById("mine").addEventListener("click",mine);
+document.getElementById("place").addEventListener("click",place);
+window.addEventListener("keydown",e=>{
+ keys[e.key]=true;
+ if(e.key.toLowerCase()==="f")mine();
+ if(e.key.toLowerCase()==="e")place();
+});
+window.addEventListener("keyup",e=>keys[e.key]=false);
+setInterval(move,16);
+draw();
 </script>
 </body>
 </html>
