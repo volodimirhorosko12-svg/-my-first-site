@@ -7,186 +7,212 @@
 <title>Block Adventure</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif;text-align:center}
-header{padding:12px;background:#18263b;font-size:22px;font-weight:bold}
-#stats{padding:8px;color:#d9e8ff}
-canvas{display:block;width:100%;max-width:900px;margin:auto;background:#8bd3ff;image-rendering:pixelated;touch-action:none}
-#inventory{display:flex;justify-content:center;gap:7px;padding:10px;flex-wrap:wrap}
-.slot{background:#26364e;border:2px solid #526782;border-radius:8px;padding:9px;min-width:65px;color:white}
-.slot.active{border-color:#ffe36e;background:#45536b}
-#controls{display:flex;justify-content:center;gap:10px;padding:10px;flex-wrap:wrap}
-button{border:0;border-radius:10px;padding:14px 19px;background:#344e70;color:white;font-size:18px;font-weight:bold;touch-action:none}
-button:active{background:#6889ad}
-#hint{font-size:12px;color:#aebed2;padding:8px}
+body{margin:0;background:#18202b;color:white;font-family:Arial;overflow:hidden}
+#game{display:block;width:100%;height:100dvh;image-rendering:pixelated;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:#26384de8;border:2px solid #8194a8;border-radius:5px;box-shadow:inset 0 0 0 2px #182637}
+#health{position:absolute;top:9px;left:9px;padding:7px;font-size:21px;letter-spacing:2px}
+#mana{position:absolute;top:55px;left:9px;padding:5px;font-size:17px}
+#hotbar{position:absolute;top:9px;right:8px;display:flex;gap:3px;pointer-events:auto}
+.slot{width:39px;height:39px;background:#34475c;border:2px solid #8397a9;display:grid;place-items:center;font-size:21px;border-radius:3px}
+.slot.active{border:3px solid #ffe77b;background:#52677d}
+#bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+#bottom .slot{width:43px;height:43px}
+#controls{position:absolute;bottom:70px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.pad{display:flex;gap:8px;pointer-events:auto}
+.control{width:58px;height:58px;border:2px solid #9aafc0;background:#263c55dd;color:white;border-radius:9px;font-size:25px;touch-action:none}
+.actions{display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.actions button{width:57px;height:48px}
+#bag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90vw);padding:12px;pointer-events:auto;display:none}
+#bag h3{margin:0 0 10px}
+#baggrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#baggrid .slot{width:100%;height:48px}
+#close{float:right;padding:4px 9px;background:#754c4c;color:white;border:0}
+#bagbtn{position:absolute;top:58px;right:8px;pointer-events:auto;background:#26384d;border:2px solid #8194a8;color:white;padding:7px;border-radius:4px}
+@media(max-width:500px){
+ .slot{width:32px;height:34px;font-size:17px}
+ #bottom .slot{width:35px;height:38px}
+ #health{font-size:17px}
+ .control{width:53px;height:53px}
+}
 </style>
 </head>
 <body>
-<header>⛏️ BLOCK ADVENTURE</header>
-<div id="stats">❤️ <span id="hp">100</span>　🌳 <span id="wood">0</span>　🪨 <span id="stone">0</span></div>
-<canvas id="game" width="900" height="500"></canvas>
-<div id="inventory">
-<button class="slot active" data-block="1">🟩 Земля</button>
-<button class="slot" data-block="2">🪨 Камень</button>
-<button class="slot" data-block="3">🪵 Дерево</button>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="health" class="panel">❤️❤️❤️❤️❤️</div>
+ <div id="mana" class="panel">🔵🔵🔵🔵🔵</div>
+ <div id="hotbar"></div>
+ <button id="bagbtn">🎒 Рюкзак</button>
+ <div id="bottom"></div>
+ <div id="controls">
+  <div class="pad">
+   <button class="control" id="left">◀</button>
+   <button class="control" id="right">▶</button>
+  </div>
+  <div class="actions">
+   <button class="control" id="jump">⬆</button>
+   <button class="control" id="mine">⛏️</button>
+   <button class="control" id="place">▣</button>
+  </div>
+ </div>
+ <div id="bag" class="panel">
+  <button id="close">✕</button>
+  <h3>🎒 Инвентарь</h3>
+  <div id="baggrid"></div>
+ </div>
 </div>
-<div id="controls">
-<button id="left">◀</button>
-<button id="jump">⬆ Прыжок</button>
-<button id="right">▶</button>
-<button id="mine">⛏ Копать</button>
-<button id="place">▣ Ставить</button>
-</div>
-<div id="hint">На телефоне используй кнопки. На компьютере: A/D или стрелки, пробел, F копать, E ставить.</div>
 <script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-const W=900,H=500,S=25,cols=130,rows=35;
-let world=[],surface=[],selected=1;
-let keys={},camera=0;
-let player={x:100,y:100,w:19,h:35,vx:0,vy:0,onGround:false,hp:100};
-let wood=0,stone=0;
-const colors={1:"#8b5a2b",2:"#777f8b",3:"#98602d",4:"#4cae48",5:"#287b35"};
-const names={1:"Земля",2:"Камень",3:"Дерево"};
+const c=document.getElementById("game"),ctx=c.getContext("2d");
+const S=25,cols=130,rows=35;
+let world=[],surface=[],camera=0,wood=0,stone=0,selected=0;
+let items=[
+ {id:1,icon:"🟩",name:"Земля",count:0},
+ {id:2,icon:"🪨",name:"Камень",count:0},
+ {id:3,icon:"🪵",name:"Дерево",count:0},
+ {id:4,icon:"🌿",name:"Трава",count:0},
+ {id:5,icon:"⛏️",name:"Кирка",count:1}
+];
+let player={x:100,y:100,w:19,h:35,vy:0,onGround:false,hp:100};
+let keys={};
+const colors={1:"#93602e",2:"#777f8b",3:"#99612c",4:"#4cae48",5:"#287b35"};
+function resize(){
+ c.width=innerWidth*devicePixelRatio;
+ c.height=innerHeight*devicePixelRatio;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+onresize=resize;resize();
 function generate(){
  for(let x=0;x<cols;x++){
-  let h=13+Math.floor(Math.sin(x*.15)*2+Math.sin(x*.045)*3+Math.random()*2);
+  let h=13+Math.floor(Math.sin(x*.15)*2+Math.sin(x*.045)*3);
   surface[x]=h;world[x]=[];
   for(let y=0;y<rows;y++){
-   if(y<h)world[x][y]=0;
-   else if(y===h)world[x][y]=4;
-   else if(y<h+5)world[x][y]=1;
-   else world[x][y]=Math.random()<.12?1:2;
+   world[x][y]=y<h?0:y===h?4:y<h+5?1:2;
   }
   if(x>5&&Math.random()<.07){
-   for(let t=1;t<4;t++)if(h-t>=0)world[x][h-t]=3;
+   for(let t=1;t<4;t++)world[x][h-t]=3;
    for(let dx=-2;dx<=2;dx++)for(let dy=-5;dy<=-3;dy++){
     let xx=x+dx,yy=h+dy;
-    if(xx>=0&&xx<cols&&yy>=0&&world[xx][yy]===0)world[xx][yy]=5;
+    if(xx>=0&&xx<cols&&world[xx][yy]===0)world[xx][yy]=5;
    }
   }
  }
 }
-generate();
-player.y=(surface[4]-2)*S;
+generate();player.y=(surface[4]-2)*S;
 function solid(x,y){
  if(x<0||x>=cols||y>=rows)return true;
- if(y<0)return false;
- return world[x][y]!==0;
+ return y>=0&&world[x][y]!==0;
 }
 function move(){
- player.vx=0;
- if(keys.left||keys.a||keys.ArrowLeft)player.vx=-3;
- if(keys.right||keys.d||keys.ArrowRight)player.vx=3;
- player.x+=player.vx;
- if(player.x<0)player.x=0;
- if(player.x>cols*S-player.w)player.x=cols*S-player.w;
- // horizontal collision
- let tx=Math.floor((player.x+(player.vx>0?player.w:0))/S);
- for(let y=Math.floor(player.y/S);y<=Math.floor((player.y+player.h-1)/S);y++){
-  if(solid(tx,y)){
-   player.x=player.vx>0?tx*S-player.w:(tx+1)*S;
-   break;
-  }
- }
- if((keys.jump||keys[" "])&&player.onGround){player.vy=-10;player.onGround=false}
+ let vx=0;
+ if(keys.left||keys.ArrowLeft||keys.a)vx=-3;
+ if(keys.right||keys.ArrowRight||keys.d)vx=3;
+ player.x+=vx;
+ let tx=Math.floor((player.x+(vx>0?player.w:0))/S);
+ for(let y=Math.floor(player.y/S);y<=Math.floor((player.y+player.h-1)/S);y++)
+ if(solid(tx,y)){player.x=vx>0?tx*S-player.w:(tx+1)*S;break}
+ if(keys.jump&&player.onGround){player.vy=-10;player.onGround=false}
  player.vy=Math.min(player.vy+.48,12);
- player.y+=player.vy;
- player.onGround=false;
- let left=Math.floor(player.x/S),right=Math.floor((player.x+player.w-1)/S);
+ player.y+=player.vy;player.onGround=false;
+ let l=Math.floor(player.x/S),r=Math.floor((player.x+player.w-1)/S);
  if(player.vy>=0){
   let y=Math.floor((player.y+player.h)/S);
-  for(let x=left;x<=right;x++)if(solid(x,y)){
+  for(let x=l;x<=r;x++)if(solid(x,y)){
    player.y=y*S-player.h;player.vy=0;player.onGround=true;break;
   }
  }else{
   let y=Math.floor(player.y/S);
-  for(let x=left;x<=right;x++)if(solid(x,y)){
+  for(let x=l;x<=r;x++)if(solid(x,y)){
    player.y=(y+1)*S;player.vy=0;break;
   }
  }
- if(player.y>rows*S){player.y=100;player.vy=0;player.hp-=10}
+ if(player.y>rows*S){player.y=100;player.vy=0;player.hp=Math.max(0,player.hp-10);updateHUD()}
 }
 function draw(){
+ let W=innerWidth,H=innerHeight;
  ctx.clearRect(0,0,W,H);
  let sky=ctx.createLinearGradient(0,0,0,H);
  sky.addColorStop(0,"#65b9f0");sky.addColorStop(1,"#d4edff");
  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  camera=Math.max(0,Math.min(player.x-W/2,cols*S-W));
- let start=Math.floor(camera/S),end=start+Math.ceil(W/S)+1;
- for(let x=start;x<end;x++)for(let y=0;y<rows;y++){
-  let b=world[x][y];if(!b)continue;
-  let px=x*S-camera,py=y*S;
-  ctx.fillStyle=colors[b]||"#777";
-  ctx.fillRect(px,py,S,S);
-  ctx.strokeStyle="rgba(0,0,0,.13)";ctx.strokeRect(px,py,S,S);
-  if(b===4){ctx.fillStyle="#55c94e";ctx.fillRect(px,py,S,6)}
-  if(b===5){ctx.fillStyle="#398d39";ctx.fillRect(px+3,py+3,S-6,S-6)}
+ for(let x=Math.floor(camera/S);x<Math.floor(camera/S)+W/S+2;x++){
+  for(let y=0;y<rows;y++){
+   let b=world[x]?.[y];if(!b)continue;
+   let px=x*S-camera,py=y*S;
+   ctx.fillStyle=colors[b]||"#777";
+   ctx.fillRect(px,py,S,S);
+   ctx.strokeStyle="#0002";ctx.strokeRect(px,py,S,S);
+   if(b===4){ctx.fillStyle="#55c94e";ctx.fillRect(px,py,S,6)}
+  }
  }
- // player
  let px=player.x-camera,py=player.y;
  ctx.fillStyle="#f2c18b";ctx.fillRect(px+4,py,12,12);
  ctx.fillStyle="#3b75c8";ctx.fillRect(px+2,py+12,16,17);
  ctx.fillStyle="#263b5c";ctx.fillRect(px+2,py+28,6,7);ctx.fillRect(px+12,py+28,6,7);
  ctx.fillStyle="#222";ctx.fillRect(px+13,py+5,3,3);
- // mining target
- let tx=Math.floor((player.x+player.w/2+(player.vx>=0?S:-S))/S);
- let ty=Math.floor((player.y+player.h/2)/S);
- ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(tx*S-camera,ty*S,S,S);
- ctx.lineWidth=1;
  requestAnimationFrame(draw);
 }
-function mine(){
- let tx=Math.floor((player.x+player.w/2+(player.vx>=0?S:-S))/S);
+function target(){
+ let tx=Math.floor((player.x+player.w/2+(keys.left?-S:S))/S);
  let ty=Math.floor((player.y+player.h/2)/S);
- if(tx<0||tx>=cols||ty<0||ty>=rows)return;
- let b=world[tx][ty];
- if(!b)return;
- if(b===3||b===5)wood++;
- else if(b===2)stone++;
- world[tx][ty]=0;
- updateStats();
+ return [tx,ty];
+}
+function mine(){
+ let [x,y]=target();
+ if(x<0||x>=cols||y<0||y>=rows)return;
+ let b=world[x][y];if(!b)return;
+ if(b===3||b===5)items[2].count++;
+ else if(b===2)items[1].count++;
+ else items[0].count++;
+ world[x][y]=0;updateHUD();
 }
 function place(){
- let tx=Math.floor((player.x+player.w/2+(player.vx>=0?S:-S))/S);
- let ty=Math.floor((player.y+player.h/2)/S);
- if(tx<0||tx>=cols||ty<0||ty>=rows||world[tx][ty]!==0)return;
- if(selected===2&&stone<=0)return;
- if(selected===3&&wood<=0)return;
- let px=tx*S,py=ty*S;
+ let [x,y]=target();
+ if(x<0||x>=cols||y<0||y>=rows||world[x][y]!==0)return;
+ let item=items[selected];
+ if(!item||item.id===5||item.count<=0)return;
+ let px=x*S,py=y*S;
  if(player.x<px+S&&player.x+player.w>px&&player.y<py+S&&player.y+player.h>py)return;
- world[tx][ty]=selected;
- if(selected===2)stone--;
- if(selected===3)wood--;
- updateStats();
+ world[x][y]=item.id;item.count--;updateHUD();
 }
-function updateStats(){
- document.getElementById("wood").textContent=wood;
- document.getElementById("stone").textContent=stone;
- document.getElementById("hp").textContent=player.hp;
-}
-document.querySelectorAll(".slot").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  selected=Number(btn.dataset.block);
-  document.querySelectorAll(".slot").forEach(b=>b.classList.remove("active"));
-  btn.classList.add("active");
+function makeSlots(){
+ let hot=document.getElementById("hotbar"),bottom=document.getElementById("bottom"),bag=document.getElementById("baggrid");
+ hot.innerHTML="";bottom.innerHTML="";bag.innerHTML="";
+ items.forEach((it,i)=>{
+  let html=`<div class="slot ${selected===i?"active":""}" title="${it.name}">${it.icon}</div>`;
+  let a=document.createElement("div");a.innerHTML=html;a.firstChild.onclick=()=>{selected=i;makeSlots()};
+  hot.appendChild(a.firstChild);
+  let b=document.createElement("div");b.innerHTML=html;b.firstChild.onclick=()=>{selected=i;makeSlots()};
+  bottom.appendChild(b.firstChild);
+  let d=document.createElement("div");d.innerHTML=`<div class="slot">${it.icon}<small>${it.count}</small></div>`;
+  d.firstChild.onclick=()=>{selected=i;makeSlots()};
+  bag.appendChild(d.firstChild);
  });
-});
+}
+function updateHUD(){
+ document.getElementById("health").textContent="❤️".repeat(Math.max(0,Math.ceil(player.hp/20)));
+ makeSlots();
+}
+updateHUD();
 function hold(id,key){
  let el=document.getElementById(id);
  el.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
  ["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false));
 }
 hold("left","left");hold("right","right");hold("jump","jump");
-document.getElementById("mine").addEventListener("click",mine);
-document.getElementById("place").addEventListener("click",place);
-window.addEventListener("keydown",e=>{
+document.getElementById("mine").onclick=mine;
+document.getElementById("place").onclick=place;
+document.getElementById("bagbtn").onclick=()=>document.getElementById("bag").style.display="block";
+document.getElementById("close").onclick=()=>document.getElementById("bag").style.display="none";
+onkeydown=e=>{
  keys[e.key]=true;
+ if(e.key===" "||e.key==="ArrowUp")keys.jump=true;
  if(e.key.toLowerCase()==="f")mine();
  if(e.key.toLowerCase()==="e")place();
-});
-window.addEventListener("keyup",e=>keys[e.key]=false);
-setInterval(move,16);
-draw();
+};
+onkeyup=e=>{keys[e.key]=false;if(e.key===" ")keys.jump=false};
+setInterval(move,16);draw();
 </script>
 </body>
 </html>
+
