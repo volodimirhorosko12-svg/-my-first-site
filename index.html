@@ -64,5 +64,144 @@ footer {
     Создано мной © 2026
 </footer>
 
+
+<style>
+#block-game {
+  background: #182238;
+  color: white;
+  padding: 15px;
+  border-radius: 18px;
+  margin: 15px;
+  font-family: Arial;
+}
+
+#world {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+  background: #80cfff;
+  padding: 5px;
+  border-radius: 8px;
+}
+
+.block {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  font-size: 20px;
+  background: #80cfff;
+}
+
+.grass { background: #42a832; }
+.dirt { background: #95602f; }
+.stone { background: #858585; }
+.wood { background: #a66b35; }
+
+#block-game button {
+  cursor: pointer;
+  padding: 10px;
+  margin: 3px;
+  border: 2px solid #60718c;
+  border-radius: 9px;
+  color: white;
+  background: #304564;
+}
+
+#block-game button.selected {
+  border-color: #00eaff;
+  background: #176c86;
+}
+</style>
+
+<div id="block-game">
+  <h2>🌍 BLOCK WORLD</h2>
+  <p>Строй свой собственный мир!</p>
+
+  <div id="world"></div>
+
+  <h3>🎒 Инвентарь</h3>
+
+  <button class="selected" onclick="chooseBlock('grass',this)">🟩 Трава</button>
+  <button onclick="chooseBlock('dirt',this)">🟫 Земля</button>
+  <button onclick="chooseBlock('stone',this)">⬜ Камень</button>
+  <button onclick="chooseBlock('wood',this)">🪵 Дерево</button>
+  <button onclick="chooseBlock('empty',this)">⛏️ Ломать</button>
+
+  <p id="game-info">Выбран блок: трава</p>
+
+  <button onclick="resetWorld()">🔄 Новый мир</button>
+</div>
+
+<script>
+const world = document.getElementById("world");
+
+let selectedBlock = "grass";
+
+let map = [];
+
+function createWorld() {
+  map = [];
+
+  for (let y = 0; y < 10; y++) {
+    map[y] = [];
+
+    for (let x = 0; x < 10; x++) {
+      if (y === 6) map[y][x] = "grass";
+      else if (y > 6) map[y][x] = "dirt";
+      else map[y][x] = "empty";
+    }
+  }
+
+  drawWorld();
+}
+
+function drawWorld() {
+  world.innerHTML = "";
+
+  for (let y = 0; y < 10; y++) {
+    for (let x = 0; x < 10; x++) {
+      const block = document.createElement("button");
+
+      block.className = "block " + map[y][x];
+
+      const icons = {
+        grass: "🟩",
+        dirt: "🟫",
+        stone: "⬜",
+        wood: "🪵",
+        empty: ""
+      };
+
+      block.innerText = icons[map[y][x]];
+
+      block.onclick = function() {
+        map[y][x] = selectedBlock;
+        drawWorld();
+      };
+
+      world.appendChild(block);
+    }
+  }
+}
+
+function chooseBlock(type, button) {
+  selectedBlock = type;
+
+  document.querySelectorAll("#block-game button")
+    .forEach(b => b.classList.remove("selected"));
+
+  button.classList.add("selected");
+
+  document.getElementById("game-info").innerText =
+    "Выбран блок: " + type;
+}
+
+function resetWorld() {
+  createWorld();
+}
+
+createWorld();
+</script>
 </body>
 </html>
