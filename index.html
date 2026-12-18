@@ -1,263 +1,110 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Voxel World 3D</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SURVIVAL WORLD</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial;color:white}
-canvas{display:block}
-#ui{position:fixed;inset:0;pointer-events:none}
-#title{position:absolute;top:12px;left:12px;font-weight:bold;text-shadow:2px 2px 3px #000}
-#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:27px}
-#help{position:absolute;top:38px;left:12px;font-size:12px;text-shadow:1px 1px 3px black}
-#inventory{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}
-.slot{width:48px;height:48px;background:#39495dcc;border:3px solid #aaa;border-radius:5px;font-size:23px;color:white}
-.slot.active{border-color:yellow}
-#buttons{position:absolute;bottom:85px;left:15px;display:grid;grid-template-columns:48px 48px 48px;gap:5px;pointer-events:auto}
-#buttons button,#actions button{height:48px;background:#33495dcc;border:2px solid #aaa;border-radius:8px;color:white;font-size:21px;touch-action:none}
-#buttons .empty{visibility:hidden}
-#actions{position:absolute;bottom:100px;right:15px;display:flex;flex-direction:column;gap:10px;pointer-events:auto}
-#actions button{width:65px;height:58px;font-size:15px}
+*{box-sizing:border-box;touch-action:none}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17231c;color:#fff;font-family:Arial,sans-serif}
+#game{display:block;width:100vw;height:100vh;image-rendering:pixelated;background:#6ca65a}
+#top{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
+.panel{background:#17231ddd;border:2px solid #526b4a;border-radius:8px;padding:7px 9px;box-shadow:0 2px 0 #0a120d}
+#stats{font-size:12px;line-height:1.6;min-width:116px}#stats b{color:#ffe58a}
+#top button,#actions button,#modal button{pointer-events:auto;border:2px solid #71845d;background:#344b35;color:#fff;border-radius:8px;padding:9px 11px;font-weight:bold}
+#top button:active,#actions button:active{background:#607c43}
+#hotbar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;max-width:96vw}
+.slot{width:48px;height:48px;background:#1c2b20dd;border:2px solid #71845d;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;position:relative}
+.slot small{font-size:9px;color:#fff}.slot.active{border:3px solid #ffe58a;background:#425d36}
+#controls{position:fixed;inset:0;pointer-events:none}
+#joy{position:absolute;left:18px;bottom:76px;width:124px;height:124px;border-radius:50%;background:#18251d88;border:2px solid #d4e2b477;pointer-events:auto}
+#stick{position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:#d8e6b9aa;border:2px solid #fff}
+#actions{position:absolute;right:14px;bottom:78px;display:grid;grid-template-columns:repeat(2,62px);gap:8px;pointer-events:auto}
+#actions button{height:54px;font-size:12px;padding:4px;background:#253a2bdd}
+#modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:14px}
+#sheet{width:min(520px,100%);max-height:85vh;overflow:auto;background:#263a2b;border:3px solid #8ca66c;border-radius:12px;padding:14px}
+#sheet h2{margin:0 0 10px;font-size:20px}#close{float:right}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.item{min-height:56px;border:1px solid #78906a;background:#18271e;border-radius:6px;padding:6px;text-align:center;font-size:12px}
+.item button{display:block;width:100%;margin-top:4px;padding:5px!important;font-size:11px}
+.row{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+#hint{position:fixed;top:86px;left:50%;transform:translateX(-50%);background:#17231dcc;padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none;white-space:nowrap}
+@media(min-width:800px){#joy,#actions{opacity:.8}#hotbar{bottom:12px}.slot{width:54px;height:54px}}
 </style>
 </head>
 <body>
-<div id="ui">
- <div id="title">VOXEL WORLD 3D</div>
- <div id="help">Проводи пальцем по экрану, чтобы смотреть</div>
- <div id="cross">+</div>
- <div id="inventory">
-  <button class="slot active" onclick="select(0)">🟫</button>
-  <button class="slot" onclick="select(1)">🪨</button>
-  <button class="slot" onclick="select(2)">🟩</button>
-  <button class="slot" onclick="select(3)">🪵</button>
- </div>
- <div id="buttons">
-  <div class="empty"></div><button id="forward">▲</button><div class="empty"></div>
-  <button id="left">◀</button><button id="back">▼</button><button id="right">▶</button>
- </div>
- <div id="actions">
-  <button onclick="jump()">ПРЫЖОК</button>
-  <button onclick="breakBlock()">ЛОМАТЬ</button>
-  <button onclick="placeBlock()">СТРОИТЬ</button>
+<canvas id="game"></canvas>
+<div id="top">
+ <div id="stats" class="panel">❤️ <b id="hp">100</b><br>🍗 <b id="food">100</b><br>☀️ День <b id="day">1</b></div>
+ <div style="display:flex;gap:6px;pointer-events:auto">
+  <button id="invBtn">🎒 Инвентарь</button><button id="saveBtn">💾</button>
  </div>
 </div>
-
-<script type="module">
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x87ceeb);
-scene.fog=new THREE.Fog(0x87ceeb,15,45);
-
-const camera=new THREE.PerspectiveCamera(
-75,innerWidth/innerHeight,0.1,100
-);
-
-const renderer=new THREE.WebGLRenderer({antialias:false});
-renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xffffff,0x65734a,2));
-
-const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.position.set(10,20,10);
-scene.add(sun);
-
-const materials=[
- new THREE.MeshLambertMaterial({color:0x9b663d}),
- new THREE.MeshLambertMaterial({color:0x777777}),
- new THREE.MeshLambertMaterial({color:0x48a83c}),
- new THREE.MeshLambertMaterial({color:0x8b552a}),
- new THREE.MeshLambertMaterial({color:0x277b27})
-];
-
-const geometry=new THREE.BoxGeometry(1,1,1);
-const blocks=new Map();
-const objects=[];
-const key=(x,y,z)=>`${x},${y},${z}`;
-
-function addBlock(x,y,z,type){
- const k=key(x,y,z);
- if(blocks.has(k))return;
- const mesh=new THREE.Mesh(geometry,materials[type]);
- mesh.position.set(x,y,z);
- mesh.userData={x,y,z,type};
- scene.add(mesh);
- blocks.set(k,mesh);
- objects.push(mesh);
+<div id="hint">Исследуй мир • собирай ресурсы • выживай</div>
+<div id="hotbar"></div>
+<div id="controls">
+ <div id="joy"><div id="stick"></div></div>
+ <div id="actions"><button id="mine">⛏️<br>Добыть</button><button id="use">✋<br>Действие</button><button id="build">🧱<br>Строить</button><button id="eat">🍎<br>Есть</button></div>
+</div>
+<div id="modal"><div id="sheet"><button id="close">✕</button><h2 id="modalTitle">Инвентарь</h2><div id="modalBody"></div></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const TILE=32, player={x:0,y:0,hp:100,food:100,dir:0};
+const names={wood:'Дерево',stone:'Камень',berry:'Ягоды',fiber:'Волокно',wall:'Стена',floor:'Пол',axe:'Топор',pick:'Кирка'};
+const icons={wood:'🪵',stone:'🪨',berry:'🍓',fiber:'🌿',wall:'🧱',floor:'🟫',axe:'🪓',pick:'⛏️'};
+let inv={wood:0,stone:0,berry:3,fiber:0,wall:0,floor:0,axe:0,pick:0};
+let selected='wood',buildMode=false,day=1,tick=0,last=0,joy={x:0,y:0},keys={},worldEdits={},saved=false;
+const key=(x,y)=>x+','+y;
+function hash(x,y){let n=Math.sin(x*127.1+y*311.7+42.3)*43758.5453;return n-Math.floor(n)}
+function tileAt(x,y){let k=key(x,y);if(worldEdits[k])return worldEdits[k];let r=hash(x,y);if(r<.055)return 'water';if(r<.15)return 'tree';if(r<.19)return 'rock';if(r<.22)return 'berrybush';return 'grass'}
+function colorTile(type,x,y){let r=hash(x,y);if(type==='grass')return r>.5?'#78b85c':'#72ae55';if(type==='water')return '#438fbd';return '#78b85c'}
+function drawTile(x,y,sx,sy,type){
+ ctx.fillStyle=colorTile(type,x,y);ctx.fillRect(sx,sy,TILE,TILE);
+ if(type==='grass'){ctx.fillStyle=hash(x+8,y+4)>.5?'#8ac76a':'#659e4c';ctx.fillRect(sx+5+hash(x,y)*16,sy+7,3,3)}
+ if(type==='water'){ctx.fillStyle='#70c2d8';ctx.fillRect(sx+5,sy+9,12,2);ctx.fillRect(sx+19,sy+22,8,2)}
+ if(type==='tree'){ctx.fillStyle='#70452c';ctx.fillRect(sx+13,sy+17,7,13);ctx.fillStyle='#28663b';ctx.fillRect(sx+4,sy+3,24,21);ctx.fillStyle='#367b43';ctx.fillRect(sx+8,sy+1,16,19);ctx.fillStyle='#4b9650';ctx.fillRect(sx+9,sy+5,7,6)}
+ if(type==='rock'){ctx.fillStyle='#747b79';ctx.fillRect(sx+6,sy+12,20,15);ctx.fillStyle='#a6aaa0';ctx.fillRect(sx+10,sy+8,10,7);ctx.fillStyle='#5a625e';ctx.fillRect(sx+8,sy+24,17,3)}
+ if(type==='berrybush'){ctx.fillStyle='#286b3a';ctx.fillRect(sx+5,sy+10,22,17);ctx.fillStyle='#e34b58';for(let i=0;i<4;i++)ctx.fillRect(sx+8+(i%2)*10,sy+13+Math.floor(i/2)*7,4,4)}
+ if(type==='wall'){ctx.fillStyle='#9a7952';ctx.fillRect(sx+2,sy+3,28,26);ctx.strokeStyle='#60472f';ctx.strokeRect(sx+2,sy+3,28,26);ctx.beginPath();ctx.moveTo(sx+2,sy+15);ctx.lineTo(sx+30,sy+15);ctx.stroke()}
+ if(type==='floor'){ctx.fillStyle='#a77a49';ctx.fillRect(sx+2,sy+2,28,28);ctx.strokeStyle='#68492d';ctx.strokeRect(sx+2,sy+2,28,28)}
 }
-
-function removeBlock(mesh){
- scene.remove(mesh);
- blocks.delete(key(
- mesh.userData.x,
- mesh.userData.y,
- mesh.userData.z
- ));
- objects.splice(objects.indexOf(mesh),1);
+function drawPlayer(sx,sy){ctx.fillStyle='#263c79';ctx.fillRect(sx+9,sy+14,14,14);ctx.fillStyle='#e7b98b';ctx.fillRect(sx+10,sy+4,12,12);ctx.fillStyle='#4b3023';ctx.fillRect(sx+9,sy+2,14,5);ctx.fillStyle='#fff';ctx.fillRect(sx+17,sy+8,3,3);ctx.fillStyle='#222';ctx.fillRect(sx+18,sy+9,2,2);ctx.fillStyle='#263c79';ctx.fillRect(sx+7,sy+27,6,4);ctx.fillRect(sx+20,sy+27,6,4)}
+function render(){
+ ctx.clearRect(0,0,W,H);let camX=player.x*TILE-W/2+TILE/2,camY=player.y*TILE-H/2+TILE/2;
+ let x0=Math.floor(camX/TILE)-1,y0=Math.floor(camY/TILE)-1,x1=x0+Math.ceil(W/TILE)+3,y1=y0+Math.ceil(H/TILE)+3;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){let sx=x*TILE-camX,sy=y*TILE-camY;drawTile(x,y,sx,sy,tileAt(x,y))}
+ let psx=player.x*TILE-camX,psy=player.y*TILE-camY;drawPlayer(psx,psy);
+ if(buildMode){let tx=Math.round(player.x+Math.cos(player.dir)),ty=Math.round(player.y+Math.sin(player.dir));ctx.strokeStyle='#ffe58a';ctx.lineWidth=3;ctx.strokeRect(tx*TILE-camX+2,ty*TILE-camY+2,TILE-4,TILE-4)}
 }
-
-// Генерация мира
-for(let x=-12;x<=12;x++){
- for(let z=-12;z<=12;z++){
-  let h=Math.floor(
-   2+Math.sin(x*.4)*1.2+Math.cos(z*.4)*1.2
-  );
-  for(let y=0;y<=h;y++){
-   addBlock(x,y,z,y===h?2:(y>h-2?0:1));
-  }
- }
+function update(dt){let dx=joy.x+(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=joy.y+(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);let m=Math.hypot(dx,dy);if(m>0){dx/=m;dy/=m;let nx=player.x+dx*dt*4,ny=player.y+dy*dt*4;if(tileAt(Math.round(nx),Math.round(player.y))!=='water')player.x=nx;if(tileAt(Math.round(player.x),Math.round(ny))!=='water')player.y=ny;player.dir=Math.atan2(dy,dx)}
+ tick+=dt;if(tick>12){tick=0;day++;player.food=Math.max(0,player.food-2);if(player.food===0)player.hp=Math.max(0,player.hp-3);document.getElementById('day').textContent=day;stats()}
 }
-
-// Деревья
-for(let i=0;i<12;i++){
- let x=Math.floor(Math.random()*18)-9;
- let z=Math.floor(Math.random()*18)-9;
- let h=2+Math.floor(Math.random()*2);
- let ground=Math.floor(2+Math.sin(x*.4)*1.2+Math.cos(z*.4)*1.2);
- for(let y=1;y<=h;y++)addBlock(x,ground+y,z,3);
- for(let dx=-1;dx<=1;dx++)
- for(let dz=-1;dz<=1;dz++)
- for(let dy=h;dy<=h+2;dy++){
-  addBlock(x+dx,ground+dy,z+dz,4);
- }
-}
-
-// Игрок
-let px=0,pz=5,py=5;
-let vy=0,grounded=false;
-let yaw=0,pitch=0;
-let selected=0;
-
-camera.rotation.order="YXZ";
-
-function updateCamera(){
- camera.position.set(px,py+1.6,pz);
- camera.rotation.y=yaw;
- camera.rotation.x=pitch;
-}
-
-// Управление
-const keys={};
-function hold(id,name){
- const b=document.getElementById(id);
- b.addEventListener("pointerdown",e=>{
-  e.preventDefault();keys[name]=true;
- });
- for(const event of ["pointerup","pointerleave","pointercancel"]){
-  b.addEventListener(event,()=>keys[name]=false);
- }
-}
-hold("forward","w");
-hold("back","s");
-hold("left","a");
-hold("right","d");
-
-function jump(){
- if(grounded){vy=7;grounded=false}
-}
-window.jump=jump;
-
-function select(n){
- selected=n;
- document.querySelectorAll(".slot").forEach(
- (el,i)=>el.classList.toggle("active",i===n)
- );
-}
-window.select=select;
-
-// Вращение камеры пальцем
-let touching=false,lastX=0,lastY=0;
-
-renderer.domElement.addEventListener("pointerdown",e=>{
- touching=true;lastX=e.clientX;lastY=e.clientY;
-});
-window.addEventListener("pointerup",()=>touching=false);
-window.addEventListener("pointermove",e=>{
- if(!touching)return;
- let dx=e.clientX-lastX;
- let dy=e.clientY-lastY;
- yaw-=dx*.005;
- pitch-=dy*.005;
- pitch=Math.max(-1.4,Math.min(1.4,pitch));
- lastX=e.clientX;lastY=e.clientY;
-});
-
-// Определение земли
-function terrainHeight(x,z){
- let ix=Math.round(x),iz=Math.round(z);
- let h=-1;
- for(let y=0;y<12;y++){
-  if(blocks.has(key(ix,y,iz)))h=y;
- }
- return h+0.5;
-}
-
-// Добыча блока
-const raycaster=new THREE.Raycaster();
-
-function targetBlock(){
- raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
- const hits=raycaster.intersectObjects(objects,false);
- return hits.length&&hits[0].distance<6?hits[0]:null;
-}
-
-function breakBlock(){
- const hit=targetBlock();
- if(hit)removeBlock(hit.object);
-}
-window.breakBlock=breakBlock;
-
-// Установка блока
-function placeBlock(){
- const hit=targetBlock();
- if(!hit)return;
- const p=hit.object.position.clone()
- .add(hit.face.normal);
- addBlock(Math.round(p.x),Math.round(p.y),
- Math.round(p.z),selected);
-}
-window.placeBlock=placeBlock;
-
-// Игровой цикл
-function animate(){
- requestAnimationFrame(animate);
-
- let speed=.09;
- let dx=0,dz=0;
-
- if(keys.w){dx-=Math.sin(yaw)*speed;dz-=Math.cos(yaw)*speed}
- if(keys.s){dx+=Math.sin(yaw)*speed;dz+=Math.cos(yaw)*speed}
- if(keys.a){dx-=Math.cos(yaw)*speed;dz+=Math.sin(yaw)*speed}
- if(keys.d){dx+=Math.cos(yaw)*speed;dz-=Math.sin(yaw)*speed}
-
- let nx=px+dx,nz=pz+dz;
- if(!blocks.has(key(Math.round(nx),Math.floor(py-.5),Math.round(pz))))px=nx;
- if(!blocks.has(key(Math.round(px),Math.floor(py-.5),Math.round(nz))))pz=nz;
-
- vy-=.018;
- py+=vy;
-
- let floor=terrainHeight(px,pz);
- if(py<floor+1.6){
-  py=floor+1.6;vy=0;grounded=true;
- }
-
- updateCamera();
- renderer.render(scene,camera);
-}
-animate();
-
-window.addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
-});
+function stats(){document.getElementById('hp').textContent=player.hp;document.getElementById('food').textContent=player.food}
+function loop(t){let dt=Math.min((t-last)/1000||0,.05);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function nearby(){let x=Math.round(player.x+Math.cos(player.dir)),y=Math.round(player.y+Math.sin(player.dir));return {x,y,t:tileAt(x,y)}}
+function mine(){let n=nearby(),gain={tree:['wood',2],rock:['stone',2],berrybush:['berry',2]}[n.t];if(gain){inv[gain[0]]+=gain[1];worldEdits[key(n.x,n.y)]='grass';refresh();hint('Получено: '+names[gain[0]]+' ×'+gain[1])}else hint('Рядом нечего добывать')}
+function act(){let n=nearby();if(n.t==='berrybush')mine();else hint('Подойди ближе к дереву, камню или кусту')}
+function place(){let n=nearby(),item=selected;if(item!=='wall'&&item!=='floor'){hint('Выбери стену или пол в инвентаре');return}if(inv[item]<=0){hint('Не хватает: '+names[item]);return}if(n.t==='water'||n.t==='tree'||n.t==='rock'){hint('Здесь нельзя строить');return}worldEdits[key(n.x,n.y)]=item;inv[item]--;refresh()}
+function eat(){if(inv.berry>0&&player.food<100){inv.berry--;player.food=Math.min(100,player.food+25);stats();refresh()}else hint('Нет ягод или голод уже утолён')}
+function hint(t){let h=document.getElementById('hint');h.textContent=t;h.style.display='block';clearTimeout(h._timer);h._timer=setTimeout(()=>h.style.display='none',1800)}
+function refresh(){let bar=document.getElementById('hotbar');bar.innerHTML='';['wood','stone','berry','wall','floor'].forEach(k=>{let d=document.createElement('div');d.className='slot'+(selected===k?' active':'');d.innerHTML=icons[k]+'<small>'+inv[k]+'</small>';d.onclick=()=>{selected=k;refresh()};bar.appendChild(d)})}
+function openModal(title,html){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=html;document.getElementById('modal').style.display='flex'}
+function inventory(){let html='<div class="grid">';Object.keys(inv).forEach(k=>{html+='<div class="item">'+icons[k]+'<br>'+names[k]+'<br><b>'+inv[k]+'</b></div>'});html+='</div><h3>Крафт</h3><div class="row"><button data-craft="axe">🪓 Топор (3 дерева, 2 камня)</button><button data-craft="pick">⛏️ Кирка (2 дерева, 3 камня)</button><button data-craft="wall">🧱 2 стены (4 дерева)</button><button data-craft="floor">🟫 2 пола (3 дерева)</button></div><p style="font-size:12px;color:#d5e3c6">Выбери предмет на панели снизу, чтобы подготовить его к строительству.</p>';
+openModal('🎒 Инвентарь и крафт',html);
+document.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>craft(b.dataset.craft))}
+function craft(k){let cost={axe:{wood:3,stone:2},pick:{wood:2,stone:3},wall:{wood:4},floor:{wood:3}}[k];for(let a in cost)if(inv[a]<cost[a]){hint('Не хватает ресурсов');return}for(let a in cost)inv[a]-=cost[a];inv[k]+=k==='wall'||k==='floor'?2:1;inventory();refresh()}
+function save(){let data={player,inv,day,worldEdits};localStorage.setItem('survivalWorldSave',JSON.stringify(data));hint('Мир сохранён!')}
+function load(){try{let d=JSON.parse(localStorage.getItem('survivalWorldSave'));if(d){Object.assign(player,d.player);Object.assign(inv,d.inv);day=d.day||1;worldEdits=d.worldEdits||{};document.getElementById('day').textContent=day;stats();refresh();hint('Сохранение загружено')}}catch(e){hint('Не удалось загрузить сохранение')}}
+document.getElementById('invBtn').onclick=inventory;document.getElementById('saveBtn').onclick=save;document.getElementById('close').onclick=()=>document.getElementById('modal').style.display='none';document.getElementById('mine').onclick=mine;document.getElementById('use').onclick=act;document.getElementById('build').onclick=()=>{buildMode=!buildMode;hint(buildMode?'Режим строительства включён':'Режим строительства выключен');if(buildMode)place()};document.getElementById('eat').onclick=eat;
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key==='e')inventory();if(e.key===' ')mine()});addEventListener('keyup',e=>keys[e.key]=false);
+const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');let pointer=null;
+function joyMove(e){let r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=38,m=Math.hypot(dx,dy);if(m>max){dx=dx/m*max;dy=dy/m*max}joy.x=dx/max;joy.y=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`}
+joyEl.addEventListener('pointerdown',e=>{pointer=e.pointerId;joyEl.setPointerCapture(pointer);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId===pointer)joyMove(e)});function joyEnd(){pointer=null;joy.x=joy.y=0;stick.style.transform='translate(0,0)'}joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+refresh();load();stats();
+})();
 </script>
 </body>
 </html>
