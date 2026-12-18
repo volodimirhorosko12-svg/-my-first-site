@@ -3,144 +3,262 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel Miner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Voxel World 3D</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#18212c;color:white;
- font-family:Arial;overflow:hidden;
-}
-#game{
- display:block;width:100%;height:65vh;
- background:#75c9ed;
- image-rendering:pixelated;
-}
-#inventory{
- display:flex;justify-content:center;gap:5px;
- padding:8px;background:#303b48;
-}
-.slot{
- width:48px;height:48px;
- border:3px solid #82909d;
- background:#536273;
- display:grid;place-items:center;
- font-size:25px;
-}
-.slot.active{border-color:#ffe45c}
-#controls{
- display:flex;justify-content:space-around;
- padding:12px;
-}
-button{
- background:#596b80;color:white;
- border:2px solid #a9b7c5;
- border-radius:10px;
- padding:14px 19px;font-size:20px;
-}
-#info{text-align:center;padding:5px}
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial;color:white}
+canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none}
+#title{position:absolute;top:12px;left:12px;font-weight:bold;text-shadow:2px 2px 3px #000}
+#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:27px}
+#help{position:absolute;top:38px;left:12px;font-size:12px;text-shadow:1px 1px 3px black}
+#inventory{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}
+.slot{width:48px;height:48px;background:#39495dcc;border:3px solid #aaa;border-radius:5px;font-size:23px;color:white}
+.slot.active{border-color:yellow}
+#buttons{position:absolute;bottom:85px;left:15px;display:grid;grid-template-columns:48px 48px 48px;gap:5px;pointer-events:auto}
+#buttons button,#actions button{height:48px;background:#33495dcc;border:2px solid #aaa;border-radius:8px;color:white;font-size:21px;touch-action:none}
+#buttons .empty{visibility:hidden}
+#actions{position:absolute;bottom:100px;right:15px;display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+#actions button{width:65px;height:58px;font-size:15px}
 </style>
 </head>
 <body>
-
-<div id="info">⛏ PIXEL MINER | Добывай и строй!</div>
-
-<canvas id="game"></canvas>
-
-<div id="inventory">
- <div class="slot active">⛏</div>
- <div class="slot">🟫</div>
- <div class="slot">🪨</div>
- <div class="slot">🌳</div>
- <div class="slot">💎</div>
+<div id="ui">
+ <div id="title">VOXEL WORLD 3D</div>
+ <div id="help">Проводи пальцем по экрану, чтобы смотреть</div>
+ <div id="cross">+</div>
+ <div id="inventory">
+  <button class="slot active" onclick="select(0)">🟫</button>
+  <button class="slot" onclick="select(1)">🪨</button>
+  <button class="slot" onclick="select(2)">🟩</button>
+  <button class="slot" onclick="select(3)">🪵</button>
+ </div>
+ <div id="buttons">
+  <div class="empty"></div><button id="forward">▲</button><div class="empty"></div>
+  <button id="left">◀</button><button id="back">▼</button><button id="right">▶</button>
+ </div>
+ <div id="actions">
+  <button onclick="jump()">ПРЫЖОК</button>
+  <button onclick="breakBlock()">ЛОМАТЬ</button>
+  <button onclick="placeBlock()">СТРОИТЬ</button>
+ </div>
 </div>
 
-<div id="controls">
- <button onclick="move(-1)">⬅</button>
- <button onclick="jump()">⬆</button>
- <button onclick="move(1)">➡</button>
- <button onclick="mine()">⛏</button>
-</div>
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-<script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,15,45);
 
-canvas.width=800;
-canvas.height=450;
+const camera=new THREE.PerspectiveCamera(
+75,innerWidth/innerHeight,0.1,100
+);
 
-let player={x:100,y:200,v:0,vy:0};
-let blocks=[];
+const renderer=new THREE.WebGLRenderer({antialias:false});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x65734a,2));
+
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(10,20,10);
+scene.add(sun);
+
+const materials=[
+ new THREE.MeshLambertMaterial({color:0x9b663d}),
+ new THREE.MeshLambertMaterial({color:0x777777}),
+ new THREE.MeshLambertMaterial({color:0x48a83c}),
+ new THREE.MeshLambertMaterial({color:0x8b552a}),
+ new THREE.MeshLambertMaterial({color:0x277b27})
+];
+
+const geometry=new THREE.BoxGeometry(1,1,1);
+const blocks=new Map();
+const objects=[];
+const key=(x,y,z)=>`${x},${y},${z}`;
+
+function addBlock(x,y,z,type){
+ const k=key(x,y,z);
+ if(blocks.has(k))return;
+ const mesh=new THREE.Mesh(geometry,materials[type]);
+ mesh.position.set(x,y,z);
+ mesh.userData={x,y,z,type};
+ scene.add(mesh);
+ blocks.set(k,mesh);
+ objects.push(mesh);
+}
+
+function removeBlock(mesh){
+ scene.remove(mesh);
+ blocks.delete(key(
+ mesh.userData.x,
+ mesh.userData.y,
+ mesh.userData.z
+ ));
+ objects.splice(objects.indexOf(mesh),1);
+}
+
+// Генерация мира
+for(let x=-12;x<=12;x++){
+ for(let z=-12;z<=12;z++){
+  let h=Math.floor(
+   2+Math.sin(x*.4)*1.2+Math.cos(z*.4)*1.2
+  );
+  for(let y=0;y<=h;y++){
+   addBlock(x,y,z,y===h?2:(y>h-2?0:1));
+  }
+ }
+}
+
+// Деревья
+for(let i=0;i<12;i++){
+ let x=Math.floor(Math.random()*18)-9;
+ let z=Math.floor(Math.random()*18)-9;
+ let h=2+Math.floor(Math.random()*2);
+ let ground=Math.floor(2+Math.sin(x*.4)*1.2+Math.cos(z*.4)*1.2);
+ for(let y=1;y<=h;y++)addBlock(x,ground+y,z,3);
+ for(let dx=-1;dx<=1;dx++)
+ for(let dz=-1;dz<=1;dz++)
+ for(let dy=h;dy<=h+2;dy++){
+  addBlock(x+dx,ground+dy,z+dz,4);
+ }
+}
+
+// Игрок
+let px=0,pz=5,py=5;
+let vy=0,grounded=false;
+let yaw=0,pitch=0;
 let selected=0;
 
-for(let x=0;x<40;x++){
- let height=300+Math.sin(x*.5)*20;
- for(let y=Math.floor(height/40);y<12;y++){
- blocks.push({
- x:x*40,y:y*40,
- type:y===Math.floor(height/40)?1:2
+camera.rotation.order="YXZ";
+
+function updateCamera(){
+ camera.position.set(px,py+1.6,pz);
+ camera.rotation.y=yaw;
+ camera.rotation.x=pitch;
+}
+
+// Управление
+const keys={};
+function hold(id,name){
+ const b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[name]=true;
  });
+ for(const event of ["pointerup","pointerleave","pointercancel"]){
+  b.addEventListener(event,()=>keys[name]=false);
  }
 }
-
-function draw(){
- ctx.clearRect(0,0,800,450);
-
- ctx.fillStyle="#75c9ed";
- ctx.fillRect(0,0,800,450);
-
- // солнце
- ctx.fillStyle="#ffe66d";
- ctx.fillRect(650,40,60,60);
-
- // мир
- blocks.forEach(b=>{
-  ctx.fillStyle=b.type===1?"#459b45":"#80502d";
-  ctx.fillRect(b.x,b.y,40,40);
-  ctx.strokeStyle="#00000022";
-  ctx.strokeRect(b.x,b.y,40,40);
- });
-
- // игрок
- ctx.fillStyle="#e6b58a";
- ctx.fillRect(player.x,player.y,25,30);
- ctx.fillStyle="#2877db";
- ctx.fillRect(player.x,player.y+30,25,20);
- ctx.fillStyle="#222";
- ctx.fillRect(player.x+5,player.y+8,5,5);
- ctx.fillRect(player.x+16,player.y+8,5,5);
-
- player.vy+=0.6;
- player.y+=player.vy;
-
- if(player.y>260){
-  player.y=260;
-  player.vy=0;
- }
-
- requestAnimationFrame(draw);
-}
-
-function move(dir){
- player.x+=dir*15;
- player.x=Math.max(0,Math.min(775,player.x));
-}
+hold("forward","w");
+hold("back","s");
+hold("left","a");
+hold("right","d");
 
 function jump(){
- if(player.y>=260)player.vy=-12;
+ if(grounded){vy=7;grounded=false}
+}
+window.jump=jump;
+
+function select(n){
+ selected=n;
+ document.querySelectorAll(".slot").forEach(
+ (el,i)=>el.classList.toggle("active",i===n)
+ );
+}
+window.select=select;
+
+// Вращение камеры пальцем
+let touching=false,lastX=0,lastY=0;
+
+renderer.domElement.addEventListener("pointerdown",e=>{
+ touching=true;lastX=e.clientX;lastY=e.clientY;
+});
+window.addEventListener("pointerup",()=>touching=false);
+window.addEventListener("pointermove",e=>{
+ if(!touching)return;
+ let dx=e.clientX-lastX;
+ let dy=e.clientY-lastY;
+ yaw-=dx*.005;
+ pitch-=dy*.005;
+ pitch=Math.max(-1.4,Math.min(1.4,pitch));
+ lastX=e.clientX;lastY=e.clientY;
+});
+
+// Определение земли
+function terrainHeight(x,z){
+ let ix=Math.round(x),iz=Math.round(z);
+ let h=-1;
+ for(let y=0;y<12;y++){
+  if(blocks.has(key(ix,y,iz)))h=y;
+ }
+ return h+0.5;
 }
 
-function mine(){
- let targetX=Math.floor((player.x+30)/40)*40;
- let targetY=Math.floor((player.y+35)/40)*40;
- let i=blocks.findIndex(b=>b.x===targetX&&b.y===targetY);
- if(i!==-1)blocks.splice(i,1);
+// Добыча блока
+const raycaster=new THREE.Raycaster();
+
+function targetBlock(){
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=raycaster.intersectObjects(objects,false);
+ return hits.length&&hits[0].distance<6?hits[0]:null;
 }
 
-draw();
+function breakBlock(){
+ const hit=targetBlock();
+ if(hit)removeBlock(hit.object);
+}
+window.breakBlock=breakBlock;
+
+// Установка блока
+function placeBlock(){
+ const hit=targetBlock();
+ if(!hit)return;
+ const p=hit.object.position.clone()
+ .add(hit.face.normal);
+ addBlock(Math.round(p.x),Math.round(p.y),
+ Math.round(p.z),selected);
+}
+window.placeBlock=placeBlock;
+
+// Игровой цикл
+function animate(){
+ requestAnimationFrame(animate);
+
+ let speed=.09;
+ let dx=0,dz=0;
+
+ if(keys.w){dx-=Math.sin(yaw)*speed;dz-=Math.cos(yaw)*speed}
+ if(keys.s){dx+=Math.sin(yaw)*speed;dz+=Math.cos(yaw)*speed}
+ if(keys.a){dx-=Math.cos(yaw)*speed;dz+=Math.sin(yaw)*speed}
+ if(keys.d){dx+=Math.cos(yaw)*speed;dz-=Math.sin(yaw)*speed}
+
+ let nx=px+dx,nz=pz+dz;
+ if(!blocks.has(key(Math.round(nx),Math.floor(py-.5),Math.round(pz))))px=nx;
+ if(!blocks.has(key(Math.round(px),Math.floor(py-.5),Math.round(nz))))pz=nz;
+
+ vy-=.018;
+ py+=vy;
+
+ let floor=terrainHeight(px,pz);
+ if(py<floor+1.6){
+  py=floor+1.6;vy=0;grounded=true;
+ }
+
+ updateCamera();
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
 </script>
 </body>
 </html>
 
-
- 
