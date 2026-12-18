@@ -104,6 +104,45 @@ const joyEl=document.getElementById('joy'),stick=document.getElementById('stick'
 function joyMove(e){let r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=38,m=Math.hypot(dx,dy);if(m>max){dx=dx/m*max;dy=dy/m*max}joy.x=dx/max;joy.y=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`}
 joyEl.addEventListener('pointerdown',e=>{pointer=e.pointerId;joyEl.setPointerCapture(pointer);joyMove(e)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId===pointer)joyMove(e)});function joyEnd(){pointer=null;joy.x=joy.y=0;stick.style.transform='translate(0,0)'}joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 refresh();load();stats();
+let right=new THREE.Vector3(
+Math.cos(yaw),0,-Math.sin(yaw)
+);
+
+camera.position.addScaledVector(forward,-moveZ*speed);
+camera.position.addScaledVector(right,moveX*speed);
+
+// Гравитация
+velocity-=0.45*dt;
+camera.position.y+=velocity;
+
+if(camera.position.y<=2){
+camera.position.y=2;
+velocity=0;
+grounded=true;
+}
+
+camera.rotation.order="YXZ";
+camera.rotation.y=yaw;
+camera.rotation.x=pitch;
+
+// Границы мира
+camera.position.x=Math.max(-19,Math.min(19,camera.position.x));
+camera.position.z=Math.max(-19,Math.min(19,camera.position.z));
+
+renderer.render(scene,camera);
+}
+
+animate();
+
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
+
 })();
 </script>
 </body>
