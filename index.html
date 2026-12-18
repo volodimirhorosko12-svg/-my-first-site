@@ -3,216 +3,144 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Block Adventure</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Miner</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#18202b;color:white;font-family:Arial;overflow:hidden}
-#game{display:block;width:100%;height:100dvh;image-rendering:pixelated;touch-action:none}
-#hud{position:fixed;inset:0;pointer-events:none}
-.panel{background:#26384de8;border:2px solid #8194a8;border-radius:5px;box-shadow:inset 0 0 0 2px #182637}
-#health{position:absolute;top:9px;left:9px;padding:7px;font-size:21px;letter-spacing:2px}
-#mana{position:absolute;top:55px;left:9px;padding:5px;font-size:17px}
-#hotbar{position:absolute;top:9px;right:8px;display:flex;gap:3px;pointer-events:auto}
-.slot{width:39px;height:39px;background:#34475c;border:2px solid #8397a9;display:grid;place-items:center;font-size:21px;border-radius:3px}
-.slot.active{border:3px solid #ffe77b;background:#52677d}
-#bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
-#bottom .slot{width:43px;height:43px}
-#controls{position:absolute;bottom:70px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
-.pad{display:flex;gap:8px;pointer-events:auto}
-.control{width:58px;height:58px;border:2px solid #9aafc0;background:#263c55dd;color:white;border-radius:9px;font-size:25px;touch-action:none}
-.actions{display:flex;flex-direction:column;gap:8px;pointer-events:auto}
-.actions button{width:57px;height:48px}
-#bag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90vw);padding:12px;pointer-events:auto;display:none}
-#bag h3{margin:0 0 10px}
-#baggrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-#baggrid .slot{width:100%;height:48px}
-#close{float:right;padding:4px 9px;background:#754c4c;color:white;border:0}
-#bagbtn{position:absolute;top:58px;right:8px;pointer-events:auto;background:#26384d;border:2px solid #8194a8;color:white;padding:7px;border-radius:4px}
-@media(max-width:500px){
- .slot{width:32px;height:34px;font-size:17px}
- #bottom .slot{width:35px;height:38px}
- #health{font-size:17px}
- .control{width:53px;height:53px}
+body{
+ margin:0;background:#18212c;color:white;
+ font-family:Arial;overflow:hidden;
 }
+#game{
+ display:block;width:100%;height:65vh;
+ background:#75c9ed;
+ image-rendering:pixelated;
+}
+#inventory{
+ display:flex;justify-content:center;gap:5px;
+ padding:8px;background:#303b48;
+}
+.slot{
+ width:48px;height:48px;
+ border:3px solid #82909d;
+ background:#536273;
+ display:grid;place-items:center;
+ font-size:25px;
+}
+.slot.active{border-color:#ffe45c}
+#controls{
+ display:flex;justify-content:space-around;
+ padding:12px;
+}
+button{
+ background:#596b80;color:white;
+ border:2px solid #a9b7c5;
+ border-radius:10px;
+ padding:14px 19px;font-size:20px;
+}
+#info{text-align:center;padding:5px}
 </style>
 </head>
 <body>
+
+<div id="info">⛏ PIXEL MINER | Добывай и строй!</div>
+
 <canvas id="game"></canvas>
-<div id="hud">
- <div id="health" class="panel">❤️❤️❤️❤️❤️</div>
- <div id="mana" class="panel">🔵🔵🔵🔵🔵</div>
- <div id="hotbar"></div>
- <button id="bagbtn">🎒 Рюкзак</button>
- <div id="bottom"></div>
- <div id="controls">
-  <div class="pad">
-   <button class="control" id="left">◀</button>
-   <button class="control" id="right">▶</button>
-  </div>
-  <div class="actions">
-   <button class="control" id="jump">⬆</button>
-   <button class="control" id="mine">⛏️</button>
-   <button class="control" id="place">▣</button>
-  </div>
- </div>
- <div id="bag" class="panel">
-  <button id="close">✕</button>
-  <h3>🎒 Инвентарь</h3>
-  <div id="baggrid"></div>
- </div>
+
+<div id="inventory">
+ <div class="slot active">⛏</div>
+ <div class="slot">🟫</div>
+ <div class="slot">🪨</div>
+ <div class="slot">🌳</div>
+ <div class="slot">💎</div>
 </div>
+
+<div id="controls">
+ <button onclick="move(-1)">⬅</button>
+ <button onclick="jump()">⬆</button>
+ <button onclick="move(1)">➡</button>
+ <button onclick="mine()">⛏</button>
+</div>
+
 <script>
-const c=document.getElementById("game"),ctx=c.getContext("2d");
-const S=25,cols=130,rows=35;
-let world=[],surface=[],camera=0,wood=0,stone=0,selected=0;
-let items=[
- {id:1,icon:"🟩",name:"Земля",count:0},
- {id:2,icon:"🪨",name:"Камень",count:0},
- {id:3,icon:"🪵",name:"Дерево",count:0},
- {id:4,icon:"🌿",name:"Трава",count:0},
- {id:5,icon:"⛏️",name:"Кирка",count:1}
-];
-let player={x:100,y:100,w:19,h:35,vy:0,onGround:false,hp:100};
-let keys={};
-const colors={1:"#93602e",2:"#777f8b",3:"#99612c",4:"#4cae48",5:"#287b35"};
-function resize(){
- c.width=innerWidth*devicePixelRatio;
- c.height=innerHeight*devicePixelRatio;
- ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
-}
-onresize=resize;resize();
-function generate(){
- for(let x=0;x<cols;x++){
-  let h=13+Math.floor(Math.sin(x*.15)*2+Math.sin(x*.045)*3);
-  surface[x]=h;world[x]=[];
-  for(let y=0;y<rows;y++){
-   world[x][y]=y<h?0:y===h?4:y<h+5?1:2;
-  }
-  if(x>5&&Math.random()<.07){
-   for(let t=1;t<4;t++)world[x][h-t]=3;
-   for(let dx=-2;dx<=2;dx++)for(let dy=-5;dy<=-3;dy++){
-    let xx=x+dx,yy=h+dy;
-    if(xx>=0&&xx<cols&&world[xx][yy]===0)world[xx][yy]=5;
-   }
-  }
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+canvas.width=800;
+canvas.height=450;
+
+let player={x:100,y:200,v:0,vy:0};
+let blocks=[];
+let selected=0;
+
+for(let x=0;x<40;x++){
+ let height=300+Math.sin(x*.5)*20;
+ for(let y=Math.floor(height/40);y<12;y++){
+ blocks.push({
+ x:x*40,y:y*40,
+ type:y===Math.floor(height/40)?1:2
+ });
  }
 }
-generate();player.y=(surface[4]-2)*S;
-function solid(x,y){
- if(x<0||x>=cols||y>=rows)return true;
- return y>=0&&world[x][y]!==0;
-}
-function move(){
- let vx=0;
- if(keys.left||keys.ArrowLeft||keys.a)vx=-3;
- if(keys.right||keys.ArrowRight||keys.d)vx=3;
- player.x+=vx;
- let tx=Math.floor((player.x+(vx>0?player.w:0))/S);
- for(let y=Math.floor(player.y/S);y<=Math.floor((player.y+player.h-1)/S);y++)
- if(solid(tx,y)){player.x=vx>0?tx*S-player.w:(tx+1)*S;break}
- if(keys.jump&&player.onGround){player.vy=-10;player.onGround=false}
- player.vy=Math.min(player.vy+.48,12);
- player.y+=player.vy;player.onGround=false;
- let l=Math.floor(player.x/S),r=Math.floor((player.x+player.w-1)/S);
- if(player.vy>=0){
-  let y=Math.floor((player.y+player.h)/S);
-  for(let x=l;x<=r;x++)if(solid(x,y)){
-   player.y=y*S-player.h;player.vy=0;player.onGround=true;break;
-  }
- }else{
-  let y=Math.floor(player.y/S);
-  for(let x=l;x<=r;x++)if(solid(x,y)){
-   player.y=(y+1)*S;player.vy=0;break;
-  }
- }
- if(player.y>rows*S){player.y=100;player.vy=0;player.hp=Math.max(0,player.hp-10);updateHUD()}
-}
+
 function draw(){
- let W=innerWidth,H=innerHeight;
- ctx.clearRect(0,0,W,H);
- let sky=ctx.createLinearGradient(0,0,0,H);
- sky.addColorStop(0,"#65b9f0");sky.addColorStop(1,"#d4edff");
- ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- camera=Math.max(0,Math.min(player.x-W/2,cols*S-W));
- for(let x=Math.floor(camera/S);x<Math.floor(camera/S)+W/S+2;x++){
-  for(let y=0;y<rows;y++){
-   let b=world[x]?.[y];if(!b)continue;
-   let px=x*S-camera,py=y*S;
-   ctx.fillStyle=colors[b]||"#777";
-   ctx.fillRect(px,py,S,S);
-   ctx.strokeStyle="#0002";ctx.strokeRect(px,py,S,S);
-   if(b===4){ctx.fillStyle="#55c94e";ctx.fillRect(px,py,S,6)}
-  }
+ ctx.clearRect(0,0,800,450);
+
+ ctx.fillStyle="#75c9ed";
+ ctx.fillRect(0,0,800,450);
+
+ // солнце
+ ctx.fillStyle="#ffe66d";
+ ctx.fillRect(650,40,60,60);
+
+ // мир
+ blocks.forEach(b=>{
+  ctx.fillStyle=b.type===1?"#459b45":"#80502d";
+  ctx.fillRect(b.x,b.y,40,40);
+  ctx.strokeStyle="#00000022";
+  ctx.strokeRect(b.x,b.y,40,40);
+ });
+
+ // игрок
+ ctx.fillStyle="#e6b58a";
+ ctx.fillRect(player.x,player.y,25,30);
+ ctx.fillStyle="#2877db";
+ ctx.fillRect(player.x,player.y+30,25,20);
+ ctx.fillStyle="#222";
+ ctx.fillRect(player.x+5,player.y+8,5,5);
+ ctx.fillRect(player.x+16,player.y+8,5,5);
+
+ player.vy+=0.6;
+ player.y+=player.vy;
+
+ if(player.y>260){
+  player.y=260;
+  player.vy=0;
  }
- let px=player.x-camera,py=player.y;
- ctx.fillStyle="#f2c18b";ctx.fillRect(px+4,py,12,12);
- ctx.fillStyle="#3b75c8";ctx.fillRect(px+2,py+12,16,17);
- ctx.fillStyle="#263b5c";ctx.fillRect(px+2,py+28,6,7);ctx.fillRect(px+12,py+28,6,7);
- ctx.fillStyle="#222";ctx.fillRect(px+13,py+5,3,3);
+
  requestAnimationFrame(draw);
 }
-function target(){
- let tx=Math.floor((player.x+player.w/2+(keys.left?-S:S))/S);
- let ty=Math.floor((player.y+player.h/2)/S);
- return [tx,ty];
+
+function move(dir){
+ player.x+=dir*15;
+ player.x=Math.max(0,Math.min(775,player.x));
 }
+
+function jump(){
+ if(player.y>=260)player.vy=-12;
+}
+
 function mine(){
- let [x,y]=target();
- if(x<0||x>=cols||y<0||y>=rows)return;
- let b=world[x][y];if(!b)return;
- if(b===3||b===5)items[2].count++;
- else if(b===2)items[1].count++;
- else items[0].count++;
- world[x][y]=0;updateHUD();
+ let targetX=Math.floor((player.x+30)/40)*40;
+ let targetY=Math.floor((player.y+35)/40)*40;
+ let i=blocks.findIndex(b=>b.x===targetX&&b.y===targetY);
+ if(i!==-1)blocks.splice(i,1);
 }
-function place(){
- let [x,y]=target();
- if(x<0||x>=cols||y<0||y>=rows||world[x][y]!==0)return;
- let item=items[selected];
- if(!item||item.id===5||item.count<=0)return;
- let px=x*S,py=y*S;
- if(player.x<px+S&&player.x+player.w>px&&player.y<py+S&&player.y+player.h>py)return;
- world[x][y]=item.id;item.count--;updateHUD();
-}
-function makeSlots(){
- let hot=document.getElementById("hotbar"),bottom=document.getElementById("bottom"),bag=document.getElementById("baggrid");
- hot.innerHTML="";bottom.innerHTML="";bag.innerHTML="";
- items.forEach((it,i)=>{
-  let html=`<div class="slot ${selected===i?"active":""}" title="${it.name}">${it.icon}</div>`;
-  let a=document.createElement("div");a.innerHTML=html;a.firstChild.onclick=()=>{selected=i;makeSlots()};
-  hot.appendChild(a.firstChild);
-  let b=document.createElement("div");b.innerHTML=html;b.firstChild.onclick=()=>{selected=i;makeSlots()};
-  bottom.appendChild(b.firstChild);
-  let d=document.createElement("div");d.innerHTML=`<div class="slot">${it.icon}<small>${it.count}</small></div>`;
-  d.firstChild.onclick=()=>{selected=i;makeSlots()};
-  bag.appendChild(d.firstChild);
- });
-}
-function updateHUD(){
- document.getElementById("health").textContent="❤️".repeat(Math.max(0,Math.ceil(player.hp/20)));
- makeSlots();
-}
-updateHUD();
-function hold(id,key){
- let el=document.getElementById(id);
- el.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
- ["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false));
-}
-hold("left","left");hold("right","right");hold("jump","jump");
-document.getElementById("mine").onclick=mine;
-document.getElementById("place").onclick=place;
-document.getElementById("bagbtn").onclick=()=>document.getElementById("bag").style.display="block";
-document.getElementById("close").onclick=()=>document.getElementById("bag").style.display="none";
-onkeydown=e=>{
- keys[e.key]=true;
- if(e.key===" "||e.key==="ArrowUp")keys.jump=true;
- if(e.key.toLowerCase()==="f")mine();
- if(e.key.toLowerCase()==="e")place();
-};
-onkeyup=e=>{keys[e.key]=false;if(e.key===" ")keys.jump=false};
-setInterval(move,16);draw();
+
+draw();
 </script>
 </body>
 </html>
 
+
+ 
